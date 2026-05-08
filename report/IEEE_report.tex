@@ -1,0 +1,205 @@
+% IEEE report for DAA Semester Project
+% Compile with: pdflatex IEEE_report.tex ; bibtex IEEE_report ; pdflatex IEEE_report.tex ; pdflatex IEEE_report.tex
+\documentclass[conference]{IEEEtran}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{float}
+\usepackage{placeins}
+\graphicspath{{../results/reports/}}
+
+% Tighter, consistent float spacing to match text line density.
+\setlength{\textfloatsep}{4pt}
+\setlength{\floatsep}{3pt}
+\setlength{\intextsep}{3pt}
+\setlength{\abovecaptionskip}{2pt}
+\setlength{\belowcaptionskip}{2pt}
+
+\title{Comparison of Apriori with Vertical Bitset DFS and Optimization Strategies for Frequent Itemset Mining}
+
+\author{%
+\IEEEauthorblockN{Muhammad Shaheer (2023508), Riyan Javed (2023494), Muhammad Abullah (2023342)}
+\IEEEauthorblockA{Department of Computer Science\\
+Design and Analysis of Algorithms (CS-478)}
+}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Frequent itemset mining (FIM) is a core task in data mining with high computational cost on large transactional data. This work evaluates the classical Apriori algorithm against a modern vertical-format miner based on bitset intersections (Vertical Bitset DFS) and implements two Apriori optimizations: transaction reduction and vertical TID-list support counting. We evaluate on Connect, Chess, and Accident benchmarks with multiple minimum support thresholds, reporting runtime, memory usage, candidate counts, and speedup relative to Apriori. Results show that vertical-format mining provides strong runtime advantages on dense datasets, while Apriori remains competitive for high support thresholds. We also discuss practical trade-offs introduced by GPU-accelerated Apriori and the impact of optimization strategies on memory consumption and runtime. The study highlights algorithmic design choices that improve scalability and offers implementation-level guidance for future work.
+\end{abstract}
+
+\section{Introduction}
+Frequent itemset mining (FIM) discovers itemsets that co-occur frequently across transactions and forms the basis for association rule mining. Despite its importance in retail analytics, healthcare, and fraud detection, FIM is computationally intensive due to the exponential number of itemsets and repeated database scans. Apriori remains a widely taught baseline, but its scalability is limited by candidate explosion and repeated I/O. This report compares Apriori to a contemporary vertical bitset DFS approach and proposes two optimizations for Apriori. Our contributions are:
+\begin{itemize}
+    \item Implementation and evaluation of Apriori, Apriori-Optimized, GPU-accelerated Apriori, and Vertical Bitset DFS.
+    \item Two Apriori optimizations: transaction reduction and vertical TID-list support counting.
+    \item Empirical evaluation on three standard benchmarks with runtime, memory, candidate counts, and speedups.
+\end{itemize}
+
+\section{Literature Review}
+Apriori introduced the anti-monotonicity property to prune candidates and remains foundational for association rule mining \cite{agrawal1994}. FP-Growth avoids candidate generation through pattern growth and compressed FP-trees \cite{han2000}. Vertical mining methods such as Eclat use transaction ID (TID) intersections to compute support efficiently \cite{zaki2000}. Closed itemset mining (CHARM) and diffset-based variants further reduce counting cost \cite{zaki2002, zaki2003}. We use the FIMI benchmark repository for standard datasets \cite{fimi}. We adopt a modern vertical bitset DFS approach (implementation-based), which inherits the core ideas of vertical mining and efficient set intersections. A specific 2022+ reference should be inserted here if a paper is selected for the final submission.
+
+\section{Algorithms: Description and Analysis}
+\subsection{Apriori}
+Apriori performs a breadth-first search over itemset size $k$. It generates candidates by joining frequent $(k-1)$-itemsets and prunes candidates if any $(k-1)$ subset is infrequent. Support is computed via full database scans. Time complexity is dominated by support counting and can be high for dense datasets; space complexity grows with the number of candidates.
+
+\subsection{Vertical Bitset DFS}
+Vertical Bitset DFS stores each item as a TID bitset and computes support via fast bitwise intersections. It explores itemsets via DFS extensions rather than level-by-level scans. This significantly reduces repeated scans and often improves runtime in dense datasets. The approach is implemented in [Vertical-Bitset-DFS] and is used as the comparison algorithm.
+
+\subsection{GPU Apriori}
+We also implemented a CUDA-accelerated Apriori support counting step using CuPy. Candidate generation is performed on CPU, while support counting is batched on GPU using boolean reductions. This improves throughput when GPU memory allows, but performance depends on dataset density and batch size.
+
+\section{Proposed Optimization Strategies}
+\subsection{Transaction Reduction}
+After each iteration, transactions are filtered to include only items that remain frequent. This reduces subsequent subset checks and shortens transactions, lowering runtime costs for candidate matching.
+
+\subsection{Vertical TID-List Support Counting}
+Support is computed by intersecting TID lists instead of scanning the entire database for each candidate. This reduces I/O and leverages set-intersection efficiency for support counting.
+
+\section{Experimental Setup and Results}
+\subsection{Environment}
+\textbf{Hardware:} Ryzen 7 7800X3D, 64 GB DDR5, NVIDIA GeForce RTX 5070.\\
+\textbf{Software:} Windows, Python 3.14, CuPy 14, matplotlib.\\
+\textbf{Datasets:} Connect, Chess, Accident (FIMI repository).
+
+\subsection{Metrics}
+We report wall-clock time, peak memory usage, number of frequent itemsets, number of candidates, and speedup vs. Apriori baseline.
+
+\subsection{Results Summary}
+Tables \ref{tab:chess}--\ref{tab:connect} summarize the averaged results. Plots in Figures \ref{fig:chess_time}--\ref{fig:connect_mem} show runtime and memory trends per dataset.
+
+\begin{table}[H]
+\caption{Chess results}
+\label{tab:chess}
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Algorithm & MinSup & Time(s) & PeakMB & Speedup \\
+\midrule
+Apriori-Baseline & 0.90 & 0.953 & 0.353 & 1.00 \\
+Apriori-GPU-CUDA & 0.90 & 3.384 & 14.599 & 0.28 \\
+Apriori-Optimized & 0.90 & 0.334 & 10.759 & 2.85 \\
+Vertical-Bitset-DFS & 0.90 & 0.099 & 0.334 & 9.63 \\
+\midrule
+Apriori-Baseline & 0.92 & 0.478 & 0.176 & 1.00 \\
+Apriori-GPU-CUDA & 0.92 & 0.500 & 0.123 & 0.96 \\
+Apriori-Optimized & 0.92 & 0.234 & 10.588 & 2.05 \\
+Vertical-Bitset-DFS & 0.92 & 0.105 & 0.162 & 4.57 \\
+\midrule
+Apriori-Baseline & 0.95 & 0.160 & 0.049 & 1.00 \\
+Apriori-GPU-CUDA & 0.95 & 0.478 & 0.031 & 0.34 \\
+Apriori-Optimized & 0.95 & 0.171 & 10.479 & 0.93 \\
+Vertical-Bitset-DFS & 0.95 & 0.100 & 0.060 & 1.60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{time_vs_support_chess.png}
+\caption{Chess: execution time vs. minimum support.}
+\label{fig:chess_time}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{memory_vs_support_chess.png}
+\caption{Chess: peak memory vs. minimum support.}
+\label{fig:chess_mem}
+\end{figure}
+
+\begin{table}[H]
+\caption{Accident results}
+\label{tab:accident}
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Algorithm & MinSup & Time(s) & PeakMB & Speedup \\
+\midrule
+Apriori-Baseline & 0.90 & 13.377 & 0.132 & 1.00 \\
+Apriori-GPU-CUDA & 0.90 & 53.505 & 0.728 & 0.25 \\
+Apriori-Optimized & 0.90 & 21.150 & 946.176 & 0.63 \\
+Vertical-Bitset-DFS & 0.90 & 59.160 & 17.591 & 0.23 \\
+\midrule
+Apriori-Baseline & 0.92 & 11.960 & 0.128 & 1.00 \\
+Apriori-GPU-CUDA & 0.92 & 50.760 & 0.053 & 0.24 \\
+Apriori-Optimized & 0.92 & 17.907 & 946.175 & 0.67 \\
+Vertical-Bitset-DFS & 0.92 & 59.109 & 17.418 & 0.20 \\
+\midrule
+Apriori-Baseline & 0.95 & 10.914 & 0.125 & 1.00 \\
+Apriori-GPU-CUDA & 0.95 & 50.826 & 0.053 & 0.21 \\
+Apriori-Optimized & 0.95 & 15.652 & 642.059 & 0.70 \\
+Vertical-Bitset-DFS & 0.95 & 58.804 & 17.415 & 0.19 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{time_vs_support_accident.png}
+\caption{Accident: execution time vs. minimum support.}
+\label{fig:accident_time}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{memory_vs_support_accident.png}
+\caption{Accident: peak memory vs. minimum support.}
+\label{fig:accident_mem}
+\end{figure}
+
+\begin{table}[H]
+\caption{Connect results}
+\label{tab:connect}
+\centering
+\begin{tabular}{lrrrr}
+\toprule
+Algorithm & MinSup & Time(s) & PeakMB & Speedup \\
+\midrule
+Apriori-Baseline & 0.95 & 77.010 & 1.440 & 1.00 \\
+Apriori-GPU-CUDA & 0.92 & 45.655 & 7.965 & -- \\
+Apriori-GPU-CUDA & 0.95 & 12.825 & 1.198 & 6.00 \\
+Apriori-Optimized & 0.92 & 79.743 & 350.171 & -- \\
+Apriori-Optimized & 0.95 & 16.752 & 213.745 & 4.60 \\
+Vertical-Bitset-DFS & 0.90 & 4.082 & 21.086 & -- \\
+Vertical-Bitset-DFS & 0.92 & 4.653 & 9.412 & -- \\
+Vertical-Bitset-DFS & 0.95 & 4.236 & 2.550 & 18.18 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{time_vs_support_connect.png}
+\caption{Connect: execution time vs. minimum support.}
+\label{fig:connect_time}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\columnwidth]{memory_vs_support_connect.png}
+\caption{Connect: peak memory vs. minimum support.}
+\label{fig:connect_mem}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Discussion}
+The results show that Vertical Bitset DFS achieves strong speedups on Chess and Connect due to efficient bitset intersections and reduced candidate scans. Apriori-Optimized reduces runtime for Chess and Connect when thresholds are high, but can incur high memory use (notably on Accident). GPU Apriori performs well for some thresholds (Connect at 0.95), but can be slower than CPU baselines on smaller datasets due to GPU overhead and batch setup. Timeouts were triggered for Connect at min\_sup=0.90 for some algorithms; these entries are omitted or marked as unavailable in Table \ref{tab:connect}.
+
+\section{Conclusion}
+We compared Apriori with a modern vertical bitset DFS method and two Apriori optimizations. Vertical Bitset DFS provides the best runtime on dense datasets, while Apriori remains competitive at high support thresholds. GPU acceleration helps in some settings but is sensitive to dataset density and batching. Future work includes linking the vertical bitset implementation to a specific 2022+ algorithmic reference, exploring approximate FIM, and tuning GPU batch sizes for peak efficiency.
+
+\section*{Author Contributions}
+Muhammad Shaheer: implementation, experiments, and report writing.\\
+Riyan Javed: dataset preparation, evaluation, and plots.\\
+Muhammad Abullah: literature review, analysis, and report editing.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
