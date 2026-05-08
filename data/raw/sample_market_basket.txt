@@ -1,0 +1,10 @@
+milk bread eggs
+bread butter
+milk bread butter
+bread eggs
+milk eggs
+milk bread
+bread butter eggs
+milk butter
+milk bread butter eggs
+bread

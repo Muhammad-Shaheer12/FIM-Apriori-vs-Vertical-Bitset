@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environment
+.venv/
+
+# Local datasets (large)
+data/raw/*.dat
+data/raw/*.dat/**
+
+# OS
+.DS_Store
+Thumbs.db

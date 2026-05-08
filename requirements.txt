@@ -1,0 +1,3 @@
+# Keep dependencies minimal for reproducibility.
+matplotlib>=3.8
+cupy-cuda12x>=13.3
